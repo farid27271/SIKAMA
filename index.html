@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#711832">
+<link rel="icon" type="image/webp" href="assets/logo.webp">
+<title>SIKAMA | Sistem Informasi Pengelolaan Kegiatan Organisasi Mahasiswa</title>
+<meta name="description" content="Catat kegiatan organisasi mahasiswa, periksa pemakaian tempat, dan lihat total anggaran dalam satu halaman.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+ <div class="spanduk">
+  <div class="intro">
+   <div class="merek">
+   <img alt="" width="52" height="52" src="assets/logo.webp">
+   <span>SIKAMA</span>
+  </div>
+   <p class="topik">Rancang Bangun Sistem Informasi Pengelolaan Kegiatan Organisasi Mahasiswa</p>
+   <h1>Pengelolaan Kegiatan</h1>
+   <p>Catat jadwal dan anggaran kegiatan organisasi mahasiswa.</p>
+  </div>
+  <div class="pameran">
+   <img width="1899" height="376" fetchpriority="high" alt="Stan organisasi mahasiswa, pertunjukan seni, dan kegiatan olahraga di kampus." src="assets/header.webp">
+  </div>
+ </div>
+</header>
+<main class="batas">
+ <section aria-labelledby="judul-tambah">
+  <div class="flex">
+   <div class="judul"><span class="lambang"><i data-ikon="tambah"></i></span><h2 id="judul-tambah" tabindex="-1">Tambah Kegiatan</h2></div>
+   <span class="wajib">Semua kolom wajib diisi</span>
+  </div>
+  <form id="form">
+   <label>Nama kegiatan
+    <span class="bidang"><i data-ikon="teks"></i><input id="nama" placeholder="Contoh: Seminar Karier" maxlength="100" required></span>
+   </label>
+   <label>Organisasi
+    <span class="bidang"><i data-ikon="org"></i>
+     <select id="org" required>
+      <option value="">Pilih organisasi</option>
+      <option>BEM</option><option>Himpunan Mahasiswa</option><option>UKM Olahraga</option><option>UKM Seni</option>
+     </select>
+     <span class="panah"><i data-ikon="bawah"></i></span>
+    </span>
+   </label>
+   <label>Tanggal kegiatan
+    <span class="bidang"><input type="date" min="1900-01-01" max="9999-12-31" id="tanggal" required></span>
+   </label>
+   <label>Tempat
+    <span class="bidang"><i data-ikon="pin"></i><input id="tempat" placeholder="Contoh: Aula Kampus" maxlength="90" required></span>
+   </label>
+   <label>Penanggung jawab
+    <span class="bidang"><i data-ikon="person"></i><input id="pj" placeholder="Nama atau divisi" maxlength="80" required></span>
+   </label>
+   <label>Anggaran
+    <span class="bidang"><span class="rp" aria-hidden="true">Rp</span><input type="number" inputmode="numeric" id="dana" min="0" max="999999999999" placeholder="0" required></span>
+   </label>
+   <div class="aksi">
+    <p class="catatan" id="catatan"><i data-ikon="info"></i><span id="lokasi">Membuka database…</span></p>
+    <p class="status" role="status" id="pesan" hidden></p>
+    <div class="perintah"><button type="button" id="batal" class="tombol sekunder" hidden>Batal</button><button id="simpan" type="submit" disabled class="tombol utama"><i data-ikon="plus"></i><span id="label-simpan">Simpan Kegiatan</span></button></div>
+   </div>
+  </form>
+ </section>
+ <section class="daftar" aria-labelledby="judul-daftar">
+  <div class="flex">
+   <div class="judul">
+    <span class="lambang"><i data-ikon="daftar"></i></span>
+    <h2 id="judul-daftar">Daftar Kegiatan</h2><span id="jumlah">0</span>
+   </div>
+   <label class="pencarian"><i data-ikon="cari"></i><input id="cari" type="search" aria-label="Cari kegiatan" placeholder="Cari kegiatan..."></label>
+  </div>
+  <div class="tabel">
+   <table aria-labelledby="judul-daftar">
+    <thead><tr><th>Kode</th><th>Kegiatan</th><th>Organisasi</th><th>Tanggal</th><th>Tempat</th><th>PJ</th><th>Anggaran</th><th>Aksi</th></tr></thead>
+    <tbody id="isi"></tbody>
+   </table>
+  </div>
+  <div class="baris-total">
+   <button id="salin-db" type="button" disabled title="Simpan salinan seluruh kegiatan, termasuk yang tidak tampil dalam pencarian"><i data-ikon="unduh"></i>Unduh sikama.db</button>
+   <div class="total"><span id="label-total">Total anggaran</span><strong id="total">Rp 0</strong></div>
+  </div>
+ </section>
+ <footer>SIKAMA · Proyek mahasiswa S1 Teknologi Informasi, Universitas Telkom</footer>
+</main>
+<template id="kosong">
+ <svg width="82" height="62" viewBox="0 0 90 68" fill="none" aria-hidden="true">
+  <ellipse cx="45" cy="61" rx="41" ry="5" fill="#eee7e0"/>
+  <path d="M9 25q0-5 6-5h20l8 8h26v28H9Z" fill="#63132c"/>
+  <g transform="rotate(9 48 32)"><rect x="26" y="5" width="43" height="48" stroke="#b89e8d" stroke-width="2" rx="5" fill="#fff"/>
+  <path d="M34 15h16m-16 7h27m-27 7h24" stroke="#b59c8d" stroke-width="3" stroke-linecap="round"/></g>
+  <path d="M12 60q-4 0-3-5l7-20q1-4 6-4h54q5 0 4 5l-7 20q-1 4-6 4Z" fill="#bc9e89"/>
+  <circle cx="66" cy="47" r="14" fill="#711832" stroke="#fff" stroke-width="3"/><path d="M66 41v12m-6-6h12" stroke="#ffffff" stroke-width="2.7" stroke-linecap="round"/>
+ </svg>
+</template>
+<dialog id="konfirmasi" aria-labelledby="pertanyaan" aria-describedby="rincian">
+ <h2 id="pertanyaan">Hapus kegiatan?</h2>
+ <p id="rincian"></p>
+ <div class="perintah">
+   <button class="tombol sekunder" id="kembali" type="button" autofocus>Batal</button>
+   <button class="tombol utama" id="setuju" type="button">Hapus Kegiatan</button>
+ </div>
+</dialog>
+<dialog id="sumber" aria-labelledby="judul-kode">
+ <div class="sumber-header">
+  <div><h2 id="judul-kode">Kode sumber aplikasi</h2><p>Pilih berkas untuk memeriksa antarmuka, transaksi, atau struktur tabel.</p></div>
+  <button id="tutup" aria-label="Tutup kode"><i data-ikon="close"></i></button>
+ </div>
+ <div class="alat">
+  <label class="bidang">
+   <select id="bagian" aria-label="Bagian kode">
+    <option value="semua">Semua kode</option>
+    <option value="js">JavaScript · script.js</option>
+    <option value="sql">SQLite · skema.sql</option>
+    <option value="py">Python · server.py</option>
+    <option value="html">HTML · index.html</option>
+    <option value="css">CSS · style.css</option>
+   </select><span class="panah"><i data-ikon="bawah"></i></span>
+  </label>
+  <a id="unduh" class="tombol unduh" href="skema.sql" download="skema.sql"><i data-ikon="unduh"></i><span id="label-unduh">Unduh SQL</span></a>
+ </div>
+ <pre tabindex="0" aria-label="Isi kode sumber"><code id="kode"></code></pre>
+</dialog>
+<script src="vendor/sql-wasm-inline.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
