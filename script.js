@@ -9,6 +9,7 @@ const bentrok = 'Tempat sudah dipakai pada tanggal tersebut. Pilih tempat atau t
 class Kegiatan {
   constructor(k) {
     this.kode = k.kode;
+    this.putaran = k.putaran ?? 0;
     this.nama = k.nama.trim();
     this.org = k.org.trim();
     this.tanggal = k.tanggal;
@@ -56,8 +57,8 @@ class PenyimpananSQLite {
     return this.kirim(k.kode ? 'PUT' : 'POST', k.kode, k);
   }
 
-  async hapus(kode) {
-    if (!lokal) return this.transaksi(null, false, kode);
+  async hapus(kode, putaran) {
+    if (!lokal) return this.transaksi(null, false, kode, putaran);
     return this.kirim('DELETE', kode);
   }
 
@@ -73,10 +74,13 @@ class PenyimpananSQLite {
 
   // Seluruh perubahan dilakukan dalam satu transaksi IndexedDB agar tab lain
   // tidak dapat menimpa versi terakhir database. Nilai yang disimpan berupa SQLite.
-  transaksi(kegiatan = null, unduh = false, kodeHapus = null) {
+  transaksi(kegiatan = null, unduh = false, kodeHapus = null, putaranHapus = 0) {
     return new Promise((resolve, reject) => {
       const tx = this.arsip.transaction('berkas', 'readwrite');
       const berkas = tx.objectStore('berkas');
+      // Nomor dapat dipakai lagi setelah daftar kosong. Tandai putarannya agar
+      // formulir atau dialog lama di tab lain tidak mengubah kegiatan baru.
+      const versi = berkas.get('putaran');
       const baca = berkas.get('sikama.db');
       let hasil, gagal;
       tx.oncomplete = () => resolve(hasil);
@@ -84,6 +88,11 @@ class PenyimpananSQLite {
       baca.onsuccess = () => {
         let db;
         try {
+          const putaran = versi.result ?? 0;
+          if ((kodeHapus && putaranHapus !== putaran) ||
+              (kegiatan?.kode && kegiatan.putaran !== putaran)) {
+            throw Error('Kegiatan sudah tidak tersedia. Muat ulang daftar.');
+          }
           db = new this.SQL.Database(baca.result);
           if (!baca.result) {
             db.run(this.skema);
@@ -95,6 +104,9 @@ class PenyimpananSQLite {
               for (const k of daftar) this.masukkan(db, new Kegiatan(k));
             }
           }
+          // Versi lama dapat menyimpan penghitung walaupun semua baris sudah dihapus.
+          // Periksa tabel lengkap di SQLite, bukan jumlah hasil pencarian di layar.
+          if (kegiatan && !kegiatan.kode) this.mulaiJikaKosong(db);
           if (kodeHapus) {
             db.run('DELETE FROM kegiatan WHERE kode=?', [kodeHapus]);
           } else if (kegiatan?.kode) {
@@ -111,6 +123,11 @@ class PenyimpananSQLite {
             penanggung_jawab AS pj, anggaran AS dana FROM kegiatan ORDER BY id`)[0];
           const daftar = baris ? baris.values.map(nilai => Object.fromEntries(
             baris.columns.map((nama, i) => [nama, nilai[i]]))) : [];
+          if (kodeHapus && daftar.length === 0) {
+            this.mulaiJikaKosong(db);
+            berkas.put(putaran + 1, 'putaran');
+          }
+          for (const baris of daftar) baris.putaran = putaran;
           hasil = {daftar};
           if (kegiatan) hasil.kode = kegiatan.kode || daftar[daftar.length - 1].kode;
           if (!baca.result || kodeHapus || kegiatan || unduh) {
@@ -125,6 +142,12 @@ class PenyimpananSQLite {
         } finally { if (db) db.close(); }
       };
     });
+  }
+
+  mulaiJikaKosong(db) {
+    // Hanya reset penghitung tabel kegiatan. Data aktivitas tidak diubah.
+    db.run(`DELETE FROM sqlite_sequence
+            WHERE name = 'kegiatan' AND NOT EXISTS (SELECT 1 FROM kegiatan)`);
   }
 
   masukkan(db, k) {
@@ -165,8 +188,8 @@ class PengelolaKegiatan {
     const total = hasil.reduce((jumlah, k) => jumlah + k.dana, 0);
     return {hasil, total, kosong: this.#data.length === 0};
   }
-  async hapus(kode) {
-    const hasil = await this.#arsip.hapus(kode);
+  async hapus(kode, putaran) {
+    const hasil = await this.#arsip.hapus(kode, putaran);
     this.#data = hasil.daftar.map(d => new Kegiatan(d));
   }
   async simpan(k) {
@@ -184,6 +207,7 @@ class PengelolaKegiatan {
 class HalamanKegiatan {
   #pengelola;
   #kodeEdit = null;
+  #putaranEdit = 0;
   constructor(pengelola) {
     this.#pengelola = pengelola;
     $('form').addEventListener('submit', e => { e.preventDefault(); this.kirim(); });
@@ -203,7 +227,7 @@ class HalamanKegiatan {
       await this.#pengelola.siapkan();
       await this.#pengelola.muat();
       this.tampilkan();
-      $('lokasi').textContent = lokal ? 'SQLite di laptop · sikama.db' : 'SQLite di browser ini';
+      if (lokal) $('lokasi').textContent = 'SQLite di laptop · sikama.db';
       $('simpan').disabled = $('salin-db').disabled = false;
       window.addEventListener('focus', async () => {
         if ($('simpan').disabled) return;
@@ -228,6 +252,7 @@ class HalamanKegiatan {
   ubah(k) {
     if ($('simpan').disabled) return;
     this.#kodeEdit = k.kode;
+    this.#putaranEdit = k.putaran;
     for (const f of ['nama','org','tanggal','tempat','pj','dana']) $(f).value = k[f];
     $('judul-tambah').textContent = 'Ubah Kegiatan · ' + k.kode;
     $('label-simpan').textContent = 'Simpan Perubahan';
@@ -244,7 +269,7 @@ class HalamanKegiatan {
     $('setuju').onclick = async () => {
       $('setuju').disabled = $('simpan').disabled = true;
       try {
-        await this.#pengelola.hapus(k.kode);
+        await this.#pengelola.hapus(k.kode, k.putaran);
         if (this.#kodeEdit === k.kode) this.reset();
         this.tampilkan();
         this.pesan('Kegiatan ' + k.kode + ' berhasil dihapus.');
@@ -265,7 +290,7 @@ class HalamanKegiatan {
     $('simpan').disabled = true;
     try {
       const edit = this.#kodeEdit;
-      if (edit) k.kode = edit;
+      if (edit) { k.kode = edit; k.putaran = this.#putaranEdit; }
       const kode = await this.#pengelola.simpan(k);
       this.reset();
       $('cari').value = '';
@@ -319,7 +344,7 @@ class HalamanKegiatan {
   }
   pesan(teks, gagal = false) {
     $('pesan').hidden = !teks;
-    $('catatan').hidden = !!teks;
+    if (lokal) $('catatan').hidden = !!teks;
     $('pesan').textContent = teks;
     $('pesan').classList.toggle('gagal', gagal);
   }
@@ -415,6 +440,11 @@ const ikon = {
 };
 function simbol(k) {
   return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+ikon[k]+'"/></svg>';
+}
+// Di web, ruang di sebelah tombol hanya dipakai untuk pesan hasil transaksi.
+if (!lokal) {
+  $('catatan')?.remove();
+  $('simpan').parentElement.style.flexGrow = '1';
 }
 document.querySelectorAll('[data-ikon]').forEach(i => i.outerHTML = simbol(i.dataset.ikon));
 new HalamanKegiatan(new PengelolaKegiatan(new PenyimpananSQLite()));
